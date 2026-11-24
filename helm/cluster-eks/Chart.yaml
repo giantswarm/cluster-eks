@@ -17,5 +17,5 @@ restrictions:
     - capa
 dependencies:
   - name: cluster
-    version: "9.6.0"
+    version: "9.6.1-r36e32501t20261123104402h0e4e45d"
     repository: oci://gsoci.azurecr.io/charts/giantswarm
