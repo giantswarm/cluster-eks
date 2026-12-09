@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.3.0] - 2026-12-09
+
 ### Changed
 
 - Breaking change: Replace the single OIDC identity provider of `global.controlPlane.oidc` with up to 10 providers in `global.controlPlane.oidc.eks.issuers`, keyed by the identity provider config name, and render them into `oidcIdentityProviderConfigs`. This requires a CAPA version that supports `oidcIdentityProviderConfigs`. The schema now rejects the previous fields below `global.controlPlane.oidc`.
@@ -397,7 +399,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Add EKS templates.
 
-[Unreleased]: https://github.com/giantswarm/cluster-eks/compare/v4.2.1...HEAD
+[Unreleased]: https://github.com/giantswarm/cluster-eks/compare/v4.3.0...HEAD
+[4.3.0]: https://github.com/giantswarm/cluster-eks/compare/v4.2.1...v4.3.0
 [4.2.1]: https://github.com/giantswarm/cluster-eks/compare/v4.2.0...v4.2.1
 [4.2.0]: https://github.com/giantswarm/cluster-eks/compare/v4.1.0...v4.2.0
 [4.1.0]: https://github.com/giantswarm/cluster-eks/compare/v4.0.0...v4.1.0
