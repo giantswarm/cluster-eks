@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Breaking change: Replace the single OIDC identity provider of `global.controlPlane.oidc` with up to 10 providers in `global.controlPlane.oidc.eks.issuers`, keyed by the identity provider config name, and render them into `oidcIdentityProviderConfigs`. This requires a CAPA version that supports `oidcIdentityProviderConfigs`. The schema now rejects the previous fields below `global.controlPlane.oidc`.
+
 ## [4.2.1] - 2026-11-19
 
 ### Fixed
@@ -178,7 +182,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Add `machine-pool-bootstrap-config` template to render  `MachinePool` bootstrap config.
+- Add `machine-pool-bootstrap-config` template to render `MachinePool` bootstrap config.
 - Move `MachinePool` to be rendered by `giantswarm/cluster` chart.
 - Expose `amiType` for node pools and default to `AL2023_x86_64_STANDARD`.
 - Add `giantswarm/cluster` as a chart dependency.
@@ -369,7 +373,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Add annotation to `AWSManagedControlPlane` to enabled garbage collection of  loadbalancers.
+- Add annotation to `AWSManagedControlPlane` to enabled garbage collection of loadbalancers.
 
 ## [0.3.1] - 2023-07-20
 
