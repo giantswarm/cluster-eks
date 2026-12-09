@@ -162,8 +162,32 @@ spec:
 {{- if $.Values.global.controlPlane.roleMapping }}
 {{- toYaml $.Values.global.controlPlane.roleMapping | nindent 4 }}
 {{- end }}
-  {{- if $.Values.global.controlPlane.oidc.issuerUrl }}
-  oidcIdentityProviderConfig:
-  {{- toYaml $.Values.global.controlPlane.oidc | nindent 4 }}
+  {{- with ((($.Values.global.controlPlane.oidc).eks).issuers) }}
+  oidcIdentityProviderConfigs:
+  {{- range $name, $issuer := . }}
+  - identityProviderConfigName: {{ $name | quote }}
+    clientId: {{ $issuer.clientId | quote }}
+    issuerUrl: {{ $issuer.issuerUrl | quote }}
+    {{- with $issuer.groupsClaim }}
+    groupsClaim: {{ . | quote }}
+    {{- end }}
+    {{- with $issuer.groupsPrefix }}
+    groupsPrefix: {{ . | quote }}
+    {{- end }}
+    {{- with $issuer.requiredClaims }}
+    requiredClaims:
+      {{- toYaml . | nindent 6 }}
+    {{- end }}
+    {{- with $issuer.tags }}
+    tags:
+      {{- toYaml . | nindent 6 }}
+    {{- end }}
+    {{- with $issuer.usernameClaim }}
+    usernameClaim: {{ . | quote }}
+    {{- end }}
+    {{- with $issuer.usernamePrefix }}
+    usernamePrefix: {{ . | quote }}
+    {{- end }}
+  {{- end }}
   {{- end }}
 {{- end -}}

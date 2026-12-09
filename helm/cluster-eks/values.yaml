@@ -203,7 +203,10 @@ global:
       audit: true
       authenticator: true
       controllerManager: true
-    oidc: {}
+    oidc:
+      eks: {}
+      structuredAuthentication:
+        enabled: false
   metadata:
     preventDeletion: false
     servicePriority: highest
