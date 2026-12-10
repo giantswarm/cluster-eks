@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Chart: Pull the `cluster` dependency from `oci://gsoci.azurecr.io/charts/giantswarm` instead of the HTTP `cluster-catalog`.
+- Karpenter: Render the kubelet reservations and eviction threshold on the `KarpenterMachinePool`, with the values aws-resolver-rules-operator hardcodes today, so the `EC2NodeClass` keeps them once the operator takes the kubelet configuration from the `KarpenterMachinePool`.
 
 ## [4.3.0] - 2026-12-09
 
