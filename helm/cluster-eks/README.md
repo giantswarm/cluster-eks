@@ -330,18 +330,22 @@ Properties within the `.global.controlPlane` object
 | `global.controlPlane.logging.audit` | **Audit** - Enable or disable audit logging to CloudWatch (https://docs.aws.amazon.com/eks/latest/userguide/control-plane-logs.html).|**Type:** `boolean`<br/>**Default:** `true`|
 | `global.controlPlane.logging.authenticator` | **Authenticator** - Enable or disable IAM Authenticator logging to CloudWatch (https://docs.aws.amazon.com/eks/latest/userguide/control-plane-logs.html).|**Type:** `boolean`<br/>**Default:** `true`|
 | `global.controlPlane.logging.controllerManager` | **Controller Manager** - Enable or disable Controller Manager logging to CloudWatch (https://docs.aws.amazon.com/eks/latest/userguide/control-plane-logs.html).|**Type:** `boolean`<br/>**Default:** `true`|
-| `global.controlPlane.oidc` | **OIDC identity provider config** - OIDC identity provider configuration for the Kubernetes API server.|**Type:** `object`<br/>|
-| `global.controlPlane.oidc.clientId` | **Client ID** - Client ID of the OIDC identity provider.|**Type:** `string`<br/>|
-| `global.controlPlane.oidc.groupsClaim` | **Groups claim** - Claim to use for mapping groups.|**Type:** `string`<br/>|
-| `global.controlPlane.oidc.groupsPrefix` | **Groups prefix** - Prefix to use for mapping groups.|**Type:** `string`<br/>|
-| `global.controlPlane.oidc.identityProviderConfigName` | **Identity provider config name** - Name of the OIDC identity provider config.|**Type:** `string`<br/>|
-| `global.controlPlane.oidc.issuerUrl` | **Issuer URL** - URL of the OIDC identity provider.|**Type:** `string`<br/>|
-| `global.controlPlane.oidc.requiredClaims` | **Required claims** - Required claims for the OIDC identity provider.|**Type:** `object`<br/>|
-| `global.controlPlane.oidc.requiredClaims.*` | **Claim**|**Type:** `string`<br/>|
-| `global.controlPlane.oidc.tags` | **Tags** - AWS resource tags to assign to the IAM OIDC provider.|**Type:** `object`<br/>|
-| `global.controlPlane.oidc.tags.*` | **Tag value**|**Type:** `string`<br/>**Value pattern:** `^[ a-zA-Z0-9\._:/=+-@]+$`<br/>|
-| `global.controlPlane.oidc.usernameClaim` | **Username claim** - Claim to use for mapping usernames.|**Type:** `string`<br/>|
-| `global.controlPlane.oidc.usernamePrefix` | **Username prefix** - Prefix to use for mapping usernames.|**Type:** `string`<br/>|
+| `global.controlPlane.oidc` | **OIDC authentication** - OIDC authentication for the Kubernetes API server.|**Type:** `object`<br/>|
+| `global.controlPlane.oidc.eks` | **EKS** - OIDC identity providers that EKS associates with the cluster.|**Type:** `object`<br/>|
+| `global.controlPlane.oidc.eks.issuers` | **Issuers** - OIDC identity providers to associate with the EKS cluster, keyed by the name of the identity provider config (`identityProviderConfigName`). Renaming a key or changing any field other than `tags` disassociates the provider in EKS and associates it again. That takes several minutes, and logins through this provider fail in the meantime. Removing a key disassociates the provider from the cluster.|**Type:** `object`<br/>|
+| `global.controlPlane.oidc.eks.issuers.PATTERN` | **Issuer**|**Type:** `object`<br/>**Key pattern:**<br/>`PATTERN`=`^[0-9A-Za-z][A-Za-z0-9_-]*$`<br/>|
+| `global.controlPlane.oidc.eks.issuers.PATTERN.clientId` | **Client ID** - Client ID, also known as audience, that identity tokens must be issued for.|**Type:** `string`<br/>**Key pattern:**<br/>`PATTERN`=`^[0-9A-Za-z][A-Za-z0-9_-]*$`<br/>|
+| `global.controlPlane.oidc.eks.issuers.PATTERN.groupsClaim` | **Groups claim** - JWT claim to use for the user's groups.|**Type:** `string`<br/>**Key pattern:**<br/>`PATTERN`=`^[0-9A-Za-z][A-Za-z0-9_-]*$`<br/>|
+| `global.controlPlane.oidc.eks.issuers.PATTERN.groupsPrefix` | **Groups prefix** - Prefix to prepend to group names, for example `oidc:`, to avoid clashes with existing names such as `system:` groups.|**Type:** `string`<br/>**Key pattern:**<br/>`PATTERN`=`^[0-9A-Za-z][A-Za-z0-9_-]*$`<br/>|
+| `global.controlPlane.oidc.eks.issuers.PATTERN.issuerUrl` | **Issuer URL** - URL of the OIDC issuer. Must match the `iss` claim of the identity tokens and be reachable from the public internet.|**Type:** `string`<br/>**Key pattern:**<br/>`PATTERN`=`^[0-9A-Za-z][A-Za-z0-9_-]*$`<br/>**Value pattern:** `^https://`<br/>|
+| `global.controlPlane.oidc.eks.issuers.PATTERN.requiredClaims` | **Required claims** - Claims that must be present in the identity token with exactly these values.|**Type:** `object`<br/>**Key pattern:**<br/>`PATTERN`=`^[0-9A-Za-z][A-Za-z0-9_-]*$`<br/>|
+| `global.controlPlane.oidc.eks.issuers.PATTERN.requiredClaims.*` | **Claim value**|**Type:** `string`<br/>**Key pattern:**<br/>`PATTERN`=`^[0-9A-Za-z][A-Za-z0-9_-]*$`<br/>|
+| `global.controlPlane.oidc.eks.issuers.PATTERN.tags` | **Tags** - AWS resource tags of the identity provider config. CAPA also adds the tags of `global.providerSpecific.additionalResourceTags`, and values set here take precedence.|**Type:** `object`<br/>**Key pattern:**<br/>`PATTERN`=`^[0-9A-Za-z][A-Za-z0-9_-]*$`<br/>|
+| `global.controlPlane.oidc.eks.issuers.PATTERN.tags.*` | **Tag value**|**Type:** `string`<br/>**Key pattern:**<br/>`PATTERN`=`^[0-9A-Za-z][A-Za-z0-9_-]*$`<br/>**Value pattern:** `^[ a-zA-Z0-9\._:/=+-@]+$`<br/>|
+| `global.controlPlane.oidc.eks.issuers.PATTERN.usernameClaim` | **Username claim** - JWT claim to use as the username. EKS defaults to `sub`.|**Type:** `string`<br/>**Key pattern:**<br/>`PATTERN`=`^[0-9A-Za-z][A-Za-z0-9_-]*$`<br/>|
+| `global.controlPlane.oidc.eks.issuers.PATTERN.usernamePrefix` | **Username prefix** - Prefix to prepend to usernames. If unset and the username claim is not `email`, EKS uses the issuer URL followed by `#`. Use `-` to disable prefixing.|**Type:** `string`<br/>**Key pattern:**<br/>`PATTERN`=`^[0-9A-Za-z][A-Za-z0-9_-]*$`<br/>|
+| `global.controlPlane.oidc.structuredAuthentication` | **Structured authentication** - Not supported on EKS. The `cluster` chart sets this default, which is why the key is allowed.|**Type:** `object`<br/>|
+| `global.controlPlane.oidc.structuredAuthentication.enabled` | **Enabled** - Must stay `false`, because EKS does not support structured authentication configuration.|**Type:** `boolean`<br/>**Default:** `false`|
 | `global.controlPlane.roleMapping` | **Role mappings**|**Type:** `array`<br/>|
 | `global.controlPlane.roleMapping[*]` | **Role mapping** - Maps AWS IAM role to Kubernetes role.|**Type:** `object`<br/>|
 | `global.controlPlane.roleMapping[*].groups` | **Groups** - Kubernetes groups.|**Type:** `array`<br/>|

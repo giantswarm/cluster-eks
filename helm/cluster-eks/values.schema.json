@@ -1522,60 +1522,104 @@
                         },
                         "oidc": {
                             "type": "object",
-                            "title": "OIDC identity provider config",
-                            "description": "OIDC identity provider configuration for the Kubernetes API server.",
+                            "title": "OIDC authentication",
+                            "description": "OIDC authentication for the Kubernetes API server.",
+                            "additionalProperties": false,
                             "properties": {
-                                "clientId": {
-                                    "type": "string",
-                                    "title": "Client ID",
-                                    "description": "Client ID of the OIDC identity provider."
-                                },
-                                "groupsClaim": {
-                                    "type": "string",
-                                    "title": "Groups claim",
-                                    "description": "Claim to use for mapping groups."
-                                },
-                                "groupsPrefix": {
-                                    "type": "string",
-                                    "title": "Groups prefix",
-                                    "description": "Prefix to use for mapping groups."
-                                },
-                                "identityProviderConfigName": {
-                                    "type": "string",
-                                    "title": "Identity provider config name",
-                                    "description": "Name of the OIDC identity provider config."
-                                },
-                                "issuerUrl": {
-                                    "type": "string",
-                                    "title": "Issuer URL",
-                                    "description": "URL of the OIDC identity provider."
-                                },
-                                "requiredClaims": {
+                                "eks": {
                                     "type": "object",
-                                    "title": "Required claims",
-                                    "description": "Required claims for the OIDC identity provider.",
-                                    "additionalProperties": {
-                                        "type": "string",
-                                        "title": "Claim"
+                                    "title": "EKS",
+                                    "description": "OIDC identity providers that EKS associates with the cluster.",
+                                    "additionalProperties": false,
+                                    "properties": {
+                                        "issuers": {
+                                            "type": "object",
+                                            "title": "Issuers",
+                                            "description": "OIDC identity providers to associate with the EKS cluster, keyed by the name of the identity provider config (`identityProviderConfigName`). Renaming a key or changing any field other than `tags` disassociates the provider in EKS and associates it again. That takes several minutes, and logins through this provider fail in the meantime. Removing a key disassociates the provider from the cluster.",
+                                            "additionalProperties": false,
+                                            "patternProperties": {
+                                                "^[0-9A-Za-z][A-Za-z0-9_-]*$": {
+                                                    "type": "object",
+                                                    "title": "Issuer",
+                                                    "required": [
+                                                        "clientId",
+                                                        "issuerUrl"
+                                                    ],
+                                                    "additionalProperties": false,
+                                                    "properties": {
+                                                        "clientId": {
+                                                            "type": "string",
+                                                            "title": "Client ID",
+                                                            "description": "Client ID, also known as audience, that identity tokens must be issued for."
+                                                        },
+                                                        "groupsClaim": {
+                                                            "type": "string",
+                                                            "title": "Groups claim",
+                                                            "description": "JWT claim to use for the user's groups."
+                                                        },
+                                                        "groupsPrefix": {
+                                                            "type": "string",
+                                                            "title": "Groups prefix",
+                                                            "description": "Prefix to prepend to group names, for example `oidc:`, to avoid clashes with existing names such as `system:` groups."
+                                                        },
+                                                        "issuerUrl": {
+                                                            "type": "string",
+                                                            "title": "Issuer URL",
+                                                            "description": "URL of the OIDC issuer. Must match the `iss` claim of the identity tokens and be reachable from the public internet.",
+                                                            "pattern": "^https://"
+                                                        },
+                                                        "requiredClaims": {
+                                                            "type": "object",
+                                                            "title": "Required claims",
+                                                            "description": "Claims that must be present in the identity token with exactly these values.",
+                                                            "additionalProperties": {
+                                                                "type": "string",
+                                                                "title": "Claim value",
+                                                                "maxLength": 253,
+                                                                "minLength": 1
+                                                            }
+                                                        },
+                                                        "tags": {
+                                                            "type": "object",
+                                                            "title": "Tags",
+                                                            "description": "AWS resource tags of the identity provider config. CAPA also adds the tags of `global.providerSpecific.additionalResourceTags`, and values set here take precedence.",
+                                                            "additionalProperties": {
+                                                                "$ref": "#/$defs/awsResourceTagValue"
+                                                            }
+                                                        },
+                                                        "usernameClaim": {
+                                                            "type": "string",
+                                                            "title": "Username claim",
+                                                            "description": "JWT claim to use as the username. EKS defaults to `sub`."
+                                                        },
+                                                        "usernamePrefix": {
+                                                            "type": "string",
+                                                            "title": "Username prefix",
+                                                            "description": "Prefix to prepend to usernames. If unset and the username claim is not `email`, EKS uses the issuer URL followed by `#`. Use `-` to disable prefixing."
+                                                        }
+                                                    }
+                                                }
+                                            },
+                                            "maxProperties": 10
+                                        }
                                     }
                                 },
-                                "tags": {
+                                "structuredAuthentication": {
                                     "type": "object",
-                                    "title": "Tags",
-                                    "description": "AWS resource tags to assign to the IAM OIDC provider.",
-                                    "additionalProperties": {
-                                        "$ref": "#/$defs/awsResourceTagValue"
+                                    "title": "Structured authentication",
+                                    "description": "Not supported on EKS. The `cluster` chart sets this default, which is why the key is allowed.",
+                                    "additionalProperties": false,
+                                    "properties": {
+                                        "enabled": {
+                                            "type": "boolean",
+                                            "title": "Enabled",
+                                            "description": "Must stay `false`, because EKS does not support structured authentication configuration.",
+                                            "default": false,
+                                            "not": {
+                                                "const": true
+                                            }
+                                        }
                                     }
-                                },
-                                "usernameClaim": {
-                                    "type": "string",
-                                    "title": "Username claim",
-                                    "description": "Claim to use for mapping usernames."
-                                },
-                                "usernamePrefix": {
-                                    "type": "string",
-                                    "title": "Username prefix",
-                                    "description": "Prefix to use for mapping usernames."
                                 }
                             }
                         },
