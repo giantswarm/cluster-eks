@@ -24,6 +24,17 @@ spec:
         encrypted: true
         deleteOnTermination: true
     instanceProfile: {{ include "karpenter-node-iam-role" $ }}
+    {{- $kubelet := $.Values.cluster.internal.advancedConfiguration.kubelet }}
+    kubelet:
+      evictionHard:
+        memory.available: {{ $kubelet.evictionHard.memoryAvailable | quote }}
+      systemReserved:
+        cpu: {{ $kubelet.systemReserved.cpu | quote }}
+        memory: {{ $kubelet.systemReserved.memory | quote }}
+      kubeReserved:
+        cpu: {{ $kubelet.kubeReserved.cpu | quote }}
+        memory: {{ $kubelet.kubeReserved.memory | quote }}
+        ephemeral-storage: {{ $kubelet.kubeReserved.ephemeralStorage | quote }}
     metadataOptions:
       {{- /* Cilium runs in ENI IPAM mode with `firstInterfaceIndex: 1`, so pods reach IMDS one hop away */}}
       httpPutResponseHopLimit: 2
