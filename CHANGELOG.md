@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.4.0] - 2026-12-15
+
 ### Changed
 
 - Chart: Pull the `cluster` dependency from `oci://gsoci.azurecr.io/charts/giantswarm` instead of the HTTP `cluster-catalog`.
@@ -404,7 +406,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Add EKS templates.
 
-[Unreleased]: https://github.com/giantswarm/cluster-eks/compare/v4.3.0...HEAD
+[Unreleased]: https://github.com/giantswarm/cluster-eks/compare/v4.4.0...HEAD
+[4.4.0]: https://github.com/giantswarm/cluster-eks/compare/v4.3.0...v4.4.0
 [4.3.0]: https://github.com/giantswarm/cluster-eks/compare/v4.2.1...v4.3.0
 [4.2.1]: https://github.com/giantswarm/cluster-eks/compare/v4.2.0...v4.2.1
 [4.2.0]: https://github.com/giantswarm/cluster-eks/compare/v4.1.0...v4.2.0
