@@ -88,6 +88,9 @@ cluster:
           kind: AWSManagedControlPlane
           version: v1beta2
         infrastructureMachineTemplateSpecTemplateName: template-not-implemented
+    environmentVariables:
+      hostName: COREOS_EC2_HOSTNAME
+      ipv4: COREOS_EC2_IPV4_LOCAL
     provider: eks
     resourcesApi:
       bastionResourceEnabled: false
@@ -115,13 +118,61 @@ cluster:
     workers:
       defaultNodePools:
         def00:
-          amiType: AL2023_x86_64_STANDARD
           instanceType: r6i.xlarge
           maxSize: 4
           minSize: 3
           replicas: 3
+      eksConfig:
+        enabled: true
       kubeadmConfig:
         enabled: false
+        ignition:
+          containerLinuxConfig:
+            additionalConfig:
+              storage:
+                filesystems:
+                  - mount:
+                      device: /dev/xvdd
+                      format: xfs
+                      label: lib
+                      wipeFilesystem: true
+                    name: lib
+                  - mount:
+                      device: /dev/xvde
+                      format: xfs
+                      label: log
+                      wipeFilesystem: true
+                    name: log
+              systemd:
+                units:
+                  - contents:
+                      install:
+                        wantedBy:
+                          - local-fs-pre.target
+                      mount:
+                        type: xfs
+                        what: /dev/disk/by-label/lib
+                        where: /var/lib
+                      unit:
+                        defaultDependencies: false
+                        description: lib volume
+                    enabled: true
+                    name: var-lib.mount
+                  - contents:
+                      install:
+                        wantedBy:
+                          - local-fs-pre.target
+                      mount:
+                        type: xfs
+                        what: /dev/disk/by-label/log
+                        where: /var/log
+                      unit:
+                        defaultDependencies: false
+                        description: log volume
+                    enabled: true
+                    name: var-log.mount
+        nodeLabelsTemplateName: eksWorkersNodeLabels
+        taintsTemplateName: eksWorkersTaints
       resources:
         infrastructureMachineTemplateSpecTemplateName: managed-machine-pool-spec
 global:

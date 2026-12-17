@@ -1,0 +1,35 @@
+global:
+  managementCluster: test
+  release:
+    version: 32.1.0
+  metadata:
+    name: test-os-mixed
+    organization: giantswarm
+    description: test description
+  connectivity:
+    baseDomain: example.com
+  providerSpecific:
+    region: eu-west-1
+    awsAccountId: "1234567890"
+  nodePools:
+    flat0:
+      instanceType: m7g.xlarge
+      architecture: arm64
+      minSize: 2
+      maxSize: 3
+    amzn0:
+      os: al2023
+      amiType: AL2023_ARM_64_STANDARD
+      instanceType: m7g.xlarge
+      minSize: 2
+      maxSize: 3
+    karpflat:
+      type: karpenter
+    karpal2023:
+      type: karpenter
+      os: al2023
+cluster:
+  internal:
+    ephemeralConfiguration:
+      offlineTesting:
+        renderWithoutReleaseResource: true
