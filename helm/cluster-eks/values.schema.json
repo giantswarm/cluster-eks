@@ -149,7 +149,7 @@
                                 "architecture": {
                                     "type": "string",
                                     "title": "CPU architecture",
-                                    "description": "Target CPU architecture for the node pool. Sets the `kubernetes.io/arch` requirement so karpenter only picks matching instance types, and resolves the matching Amazon Linux 2023 AMI. arm64 pools also get a `kubernetes.io/arch=arm64:NoSchedule` taint so amd64-only workloads don't land here.",
+                                    "description": "Target CPU architecture for the node pool. Sets the `kubernetes.io/arch` requirement so karpenter only picks matching instance types, and resolves the matching node image. arm64 pools also get a `kubernetes.io/arch=arm64:NoSchedule` taint so amd64-only workloads don't land here.",
                                     "enum": [
                                         "x86_64",
                                         "arm64"
@@ -283,6 +283,16 @@
                                             "minimum": 0
                                         }
                                     }
+                                },
+                                "os": {
+                                    "type": "string",
+                                    "title": "Operating system",
+                                    "description": "Operating system of the nodes. `flatcar` runs Giant Swarm's Flatcar Container Linux image, like the other cluster-<provider> charts. `al2023` runs the Amazon Linux 2023 image of EKS. Changing it replaces the nodes. For a node pool of type `machinepool`, it cannot be changed: create a new node pool instead.",
+                                    "enum": [
+                                        "flatcar",
+                                        "al2023"
+                                    ],
+                                    "default": "flatcar"
                                 },
                                 "replicas": {
                                     "type": "integer",
@@ -539,6 +549,7 @@
                                 "amiType": {
                                     "type": "string",
                                     "title": "AMI type",
+                                    "description": "AMI type of the EKS managed node group. Only used with `os: al2023`, defaults to `AL2023_x86_64_STANDARD`. Node pools with `os: flatcar` use `CUSTOM`.",
                                     "enum": [
                                         "AL2023_x86_64_STANDARD",
                                         "AL2023_ARM_64_STANDARD",
@@ -557,6 +568,16 @@
                                             "minLength": 1
                                         }
                                     }
+                                },
+                                "architecture": {
+                                    "type": "string",
+                                    "title": "CPU architecture",
+                                    "description": "CPU architecture of the instance type, used to find the matching Flatcar image. Only used with `os: flatcar`. With `os: al2023`, set `amiType` instead.",
+                                    "enum": [
+                                        "x86_64",
+                                        "arm64"
+                                    ],
+                                    "default": "x86_64"
                                 },
                                 "availabilityZones": {
                                     "type": "array",
@@ -634,6 +655,16 @@
                                     "type": "integer",
                                     "title": "Minimum number of nodes"
                                 },
+                                "os": {
+                                    "type": "string",
+                                    "title": "Operating system",
+                                    "description": "Operating system of the nodes. `flatcar` runs Giant Swarm's Flatcar Container Linux image, like the other cluster-<provider> charts. `al2023` runs the Amazon Linux 2023 image of EKS. Changing it replaces the nodes. For a node pool of type `machinepool`, it cannot be changed: create a new node pool instead.",
+                                    "enum": [
+                                        "flatcar",
+                                        "al2023"
+                                    ],
+                                    "default": "flatcar"
+                                },
                                 "replicas": {
                                     "type": "integer",
                                     "title": "Number of nodes",
@@ -642,7 +673,8 @@
                                 },
                                 "rootVolumeSizeGB": {
                                     "type": "integer",
-                                    "title": "Root volume size (GB)"
+                                    "title": "Root volume size (GB)",
+                                    "description": "Size of the root volume. With `os: flatcar`, at least 15 GB, and /var/lib and /var/log are on separate volumes of 120 GB and 30 GB."
                                 },
                                 "subnetIds": {
                                     "type": "array",
@@ -902,6 +934,10 @@
                             "infrastructureMachineTemplateSpecTemplateName": "template-not-implemented"
                         }
                     },
+                    "environmentVariables": {
+                        "hostName": "COREOS_EC2_HOSTNAME",
+                        "ipv4": "COREOS_EC2_IPV4_LOCAL"
+                    },
                     "provider": "eks",
                     "resourcesApi": {
                         "bastionResourceEnabled": false,
@@ -936,15 +972,91 @@
                     "workers": {
                         "defaultNodePools": {
                             "def00": {
-                                "amiType": "AL2023_x86_64_STANDARD",
                                 "instanceType": "r6i.xlarge",
                                 "maxSize": 4,
                                 "minSize": 3,
                                 "replicas": 3
                             }
                         },
+                        "eksConfig": {
+                            "enabled": true
+                        },
                         "kubeadmConfig": {
-                            "enabled": false
+                            "enabled": false,
+                            "ignition": {
+                                "containerLinuxConfig": {
+                                    "additionalConfig": {
+                                        "storage": {
+                                            "filesystems": [
+                                                {
+                                                    "mount": {
+                                                        "device": "/dev/xvdd",
+                                                        "format": "xfs",
+                                                        "label": "lib",
+                                                        "wipeFilesystem": true
+                                                    },
+                                                    "name": "lib"
+                                                },
+                                                {
+                                                    "mount": {
+                                                        "device": "/dev/xvde",
+                                                        "format": "xfs",
+                                                        "label": "log",
+                                                        "wipeFilesystem": true
+                                                    },
+                                                    "name": "log"
+                                                }
+                                            ]
+                                        },
+                                        "systemd": {
+                                            "units": [
+                                                {
+                                                    "contents": {
+                                                        "install": {
+                                                            "wantedBy": [
+                                                                "local-fs-pre.target"
+                                                            ]
+                                                        },
+                                                        "mount": {
+                                                            "type": "xfs",
+                                                            "what": "/dev/disk/by-label/lib",
+                                                            "where": "/var/lib"
+                                                        },
+                                                        "unit": {
+                                                            "description": "lib volume",
+                                                            "defaultDependencies": false
+                                                        }
+                                                    },
+                                                    "enabled": true,
+                                                    "name": "var-lib.mount"
+                                                },
+                                                {
+                                                    "contents": {
+                                                        "install": {
+                                                            "wantedBy": [
+                                                                "local-fs-pre.target"
+                                                            ]
+                                                        },
+                                                        "mount": {
+                                                            "type": "xfs",
+                                                            "what": "/dev/disk/by-label/log",
+                                                            "where": "/var/log"
+                                                        },
+                                                        "unit": {
+                                                            "description": "log volume",
+                                                            "defaultDependencies": false
+                                                        }
+                                                    },
+                                                    "enabled": true,
+                                                    "name": "var-log.mount"
+                                                }
+                                            ]
+                                        }
+                                    }
+                                }
+                            },
+                            "nodeLabelsTemplateName": "eksWorkersNodeLabels",
+                            "taintsTemplateName": "eksWorkersTaints"
                         },
                         "resources": {
                             "infrastructureMachineTemplateSpecTemplateName": "managed-machine-pool-spec"

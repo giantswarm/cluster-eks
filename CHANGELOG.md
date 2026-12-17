@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Breaking change: Node pools run Giant Swarm's Flatcar Container Linux image by default, like on the other providers. The new `global.nodePools.<name>.os` field selects the operating system per node pool, `flatcar` (default) or `al2023`. EKS cannot change the image type of a managed node group, so existing node pools of type `machinepool` must set `os: al2023`, or be replaced by new node pools to move to Flatcar. The chart fails with an explanation when an existing node pool would change. The default node pool `def00` runs Flatcar and no longer sets `amiType`.
+- Requires a cluster chart version with `EKSConfig` support, a CAPA version with Ignition support for EKS (`EKSConfig` `format: ignition`, `AWSManagedControlPlane.spec.s3Bucket` and `AWSManagedMachinePool.spec.ignition`, with the `BootstrapFormatIgnition` feature gate), an aws-resolver-rules-operator version that supports Flatcar Karpenter node pools on EKS, and Flatcar images with `aws-iam-authenticator`.
+
+### Added
+
+- Flatcar node pools: The cluster chart renders an `EKSConfig` in Ignition format for each Flatcar node pool, with the same node configuration as on cluster-aws, and the `MachinePool` refers to it. CAPA stores the Ignition configs in the S3 bucket `<region>-capa-<cluster>`, which the Flatcar managed node group roles and the Karpenter node role can read.
+- Flatcar managed node pools use a launch template with the Flatcar image, a 15 GB root volume and separate volumes for /var/lib (120 GB) and /var/log (30 GB), like cluster-aws. The new `architecture` field selects the arm64 image.
+- Flatcar Karpenter node pools select the Flatcar images of both architectures, use the same volumes, and register with the `karpenter.sh/do-not-sync-taints=true` label and their taints and startup taints, since Karpenter does not set them for custom images.
+
 ## [4.4.0] - 2026-12-15
 
 ### Changed

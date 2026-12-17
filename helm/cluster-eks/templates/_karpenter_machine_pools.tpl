@@ -12,6 +12,42 @@ metadata:
   namespace: {{ $.Release.Namespace }}
 spec:
   ec2NodeClass:
+    {{- if eq (include "node-pool-os" $value) "flatcar" }}
+    {{- /*
+        No `amiFamily`: aws-resolver-rules-operator sets `Custom` and passes the Ignition config of the
+        `EKSConfig` (rendered by the `cluster` chart) as user data.
+    */}}
+    {{- /*
+        Both architectures, since the `requirements` can allow instance types of either. Karpenter launches
+        each instance type with the image of its architecture.
+    */}}
+    amiSelectorTerms:
+      {{- range $architecture := list "x86_64" "arm64" }}
+      - name: {{ include "flatcar-image-name" (merge (dict "architecture" $architecture) $) }}
+        owner: {{ include "flatcar-image-owner" $ | quote }}
+      {{- end }}
+    blockDeviceMappings:
+    - deviceName: /dev/xvda
+      rootVolume: true
+      ebs:
+        volumeSize: {{ $value.rootVolumeSizeGB | default 15 | max 15 }}Gi
+        volumeType: gp3
+        encrypted: true
+        deleteOnTermination: true
+    {{- /* /var/lib and /var/log, formatted and mounted by the Ignition config like in cluster-aws */}}
+    - deviceName: /dev/xvdd
+      ebs:
+        volumeSize: 120Gi
+        volumeType: gp3
+        encrypted: true
+        deleteOnTermination: true
+    - deviceName: /dev/xvde
+      ebs:
+        volumeSize: 30Gi
+        volumeType: gp3
+        encrypted: true
+        deleteOnTermination: true
+    {{- else }}
     amiFamily: AL2023
     amiSelectorTerms:
       - alias: al2023@latest
@@ -23,8 +59,13 @@ spec:
         volumeType: gp3
         encrypted: true
         deleteOnTermination: true
+    {{- end }}
     instanceProfile: {{ include "karpenter-node-iam-role" $ }}
     {{- $kubelet := $.Values.cluster.internal.advancedConfiguration.kubelet }}
+    {{- /*
+        With Flatcar, these only tell Karpenter what the nodes will have, for its scheduling simulation.
+        kubelet gets the same values from the `cluster` chart.
+    */}}
     kubelet:
       evictionHard:
         memory.available: {{ $kubelet.evictionHard.memoryAvailable | quote }}
@@ -35,6 +76,10 @@ spec:
         cpu: {{ $kubelet.kubeReserved.cpu | quote }}
         memory: {{ $kubelet.kubeReserved.memory | quote }}
         ephemeral-storage: {{ $kubelet.kubeReserved.ephemeralStorage | quote }}
+      {{- if eq (include "node-pool-os" $value) "flatcar" }}
+      {{- /* kubelet default, which the `EKSConfig` keeps */}}
+      maxPods: 110
+      {{- end }}
     metadataOptions:
       {{- /* Cilium runs in ENI IPAM mode with `firstInterfaceIndex: 1`, so pods reach IMDS one hop away */}}
       httpPutResponseHopLimit: 2
@@ -147,27 +192,25 @@ spec:
           values:
           - linux
         {{- end }}
-        {{- /* EKS nodes never get a KubeadmConfig, so `node.cluster.x-k8s.io/uninitialized` is never
-               applied and nothing would ever remove it. Cilium clears its own taint. */}}
+        {{- /*
+            Flatcar nodes register with the `karpenter.sh/do-not-sync-taints=true` kubelet label (see
+            `eksWorkersNodeLabels`), and Karpenter adds it itself for the AL2023 AMI family, so Karpenter does not
+            copy the `taints` and `startupTaints` below onto the Node. They tell Karpenter which taints the nodes
+            will have, for its scheduling simulation. With Flatcar, kubelet registers them (`eksWorkersTaints`),
+            with AL2023, Karpenter passes them to nodeadm.
+            See https://github.com/kubernetes-sigs/karpenter/issues/1772
+        */}}
         startupTaints:
-        - effect: NoExecute
-          key: node.cilium.io/agent-not-ready
-          value: "true"
-        {{- if or (eq $value.architecture "arm64") $value.customNodeTaints }}
+        {{- include "karpenter-node-pool-startup-taints" $value | indent 8 }}
+        {{- $taints := concat ($value.customNodeTaints | default list) (include "karpenter-node-pool-taints" $value | fromYamlArray) }}
+        {{- with $taints }}
         taints:
-        {{- if eq $value.architecture "arm64" }}
-        - effect: NoSchedule
-          key: kubernetes.io/arch
-          value: arm64
-        {{- end }}
-        {{- with $value.customNodeTaints }}
         {{- range . }}
         - key: {{ .key | quote }}
           effect: {{ .effect | quote }}
           {{- if .value }}
           value: {{ .value | quote }}
           {{- end }}
-        {{- end }}
         {{- end }}
         {{- end }}
         terminationGracePeriod: {{ $value.terminationGracePeriod | default "30m" }}

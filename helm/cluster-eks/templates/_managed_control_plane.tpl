@@ -123,6 +123,9 @@ spec:
     {{- end }}
     {{- end }}
     {{- end }}
+  {{- with include "s3-bucket" $ }}
+  {{- . | nindent 2 }}
+  {{- end }}
   version: {{ include "cluster.component.kubernetes.version" . }}
   vpcCni:
     {{- toYaml .Values.global.providerSpecific.vpcCni | nindent 4 }}
