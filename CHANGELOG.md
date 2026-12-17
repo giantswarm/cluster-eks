@@ -15,7 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Cilium: Enable ENI prefix delegation (`eni.awsEnablePrefixDelegation`). Without it, xlarge and 2xlarge nodes can only run 42 pods. It only applies to nodes that join after the `cilium-operator` restarted with the new flag.
-- Chart: Test `cluster` dev version `9.6.1-r36e32501t20261123104402h0e4e45d`, which contains giantswarm/cluster#1162. To be replaced with the next `cluster` release before merging.
+- Chart: Update `cluster` to v9.7.0, which adds the `cilium-extensions` HelmRelease and lets Cilium fail over between API server endpoints.
 
 ## [4.4.0] - 2026-12-15
 
