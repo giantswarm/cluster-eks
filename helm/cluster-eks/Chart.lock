@@ -1,6 +1,6 @@
 dependencies:
 - name: cluster
   repository: oci://gsoci.azurecr.io/charts/giantswarm
-  version: 9.7.0
-digest: sha256:fcf741b6b2a994a8ef163992cffcb543adf7b917193d8113c4b11addbc214bbe
-generated: "2026-12-17T21:56:18.278705439+01:00"
+  version: 9.7.1-r582f413et20261221072327h3963697
+digest: sha256:4c0cf568a66a890a5b297a216dc3671fc231925e5636672f519a10aaa7dc236a
+generated: "2026-12-21T07:30:09.000000Z"
