@@ -13,10 +13,6 @@ Instead this is used to perform some validation checks on values that dont make 
 {{- end }}
 {{- end }}
 {{- range $name, $value := .Values.global.nodePools | default .Values.cluster.providerIntegration.workers.defaultNodePools }}
-{{- /* The `EKSConfig` of Flatcar nodes keeps the kubelet default of 110 pods */}}
-{{- if and (eq ($value.type | default "machinepool") "karpenter") (eq (include "node-pool-os" $value) "flatcar") (hasKey $value "maxPods") (ne (int $value.maxPods) 110) }}
-{{- fail (printf "node pool %q: `maxPods` other than 110 is only supported with `os: al2023`" $name) }}
-{{- end }}
 {{- if ne ($value.type | default "machinepool") "karpenter" }}
 {{- $os := include "node-pool-os" $value }}
 {{- if and (eq $os "flatcar") $value.amiType (ne $value.amiType "CUSTOM") }}

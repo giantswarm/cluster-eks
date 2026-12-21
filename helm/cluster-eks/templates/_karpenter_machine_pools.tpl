@@ -76,14 +76,10 @@ spec:
         cpu: {{ $kubelet.kubeReserved.cpu | quote }}
         memory: {{ $kubelet.kubeReserved.memory | quote }}
         ephemeral-storage: {{ $kubelet.kubeReserved.ephemeralStorage | quote }}
-      {{- if eq (include "node-pool-os" $value) "flatcar" }}
-      {{- /* kubelet default, which the `EKSConfig` keeps (see the validation of `maxPods`) */}}
-      maxPods: 110
-      {{- else }}
       {{- /* Cilium allocates ENI prefixes, so the kubelet's `maxPods` is the real per-node limit.
-             Without it, Karpenter uses the VPC CNI's ENI formula, which doesn't match Cilium's ENI IPAM. */}}
+             Without it, Karpenter uses the VPC CNI's ENI formula, which doesn't match Cilium's ENI IPAM.
+             On Flatcar, the `cluster` chart passes the same `maxPods` to kubelet in the `EKSConfig`. */}}
       maxPods: {{ $value.maxPods | default 110 }}
-      {{- end }}
     metadataOptions:
       {{- /* Cilium runs in ENI IPAM mode with `firstInterfaceIndex: 1`, so pods reach IMDS one hop away */}}
       httpPutResponseHopLimit: 2
