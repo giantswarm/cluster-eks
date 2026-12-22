@@ -6,6 +6,8 @@
 
 See our [full list of configuration options](helm/cluster-eks/README.md).
 
+See [EKS access entries](docs/access-entries.md) for how the chart grants access to the cluster and how to migrate from `aws-auth`.
+
 ## Maintaining `values.schema.json` and `values.yaml`
 
 **tldr**:  

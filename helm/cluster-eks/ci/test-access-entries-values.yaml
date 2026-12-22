@@ -1,0 +1,51 @@
+global:
+  managementCluster: test
+  release:
+    version: 32.1.0
+  metadata:
+    name: test-access
+    organization: giantswarm
+    description: test description
+  connectivity:
+    baseDomain: example.com
+  controlPlane:
+    authenticationMode: API_AND_CONFIG_MAP
+    accessEntries:
+    - principalARN: arn:aws:iam::123456789012:role/viewers
+      username: viewer:{{SessionName}}
+      accessPolicies:
+      - policyARN: arn:aws:eks::aws:cluster-access-policy/AmazonEKSViewPolicy
+    - principalARN: arn:aws:iam::123456789012:role/team-a
+      kubernetesGroups:
+      - team-a
+      accessPolicies:
+      - policyARN: arn:aws:eks::aws:cluster-access-policy/AmazonEKSEditPolicy
+        accessScope:
+          type: namespace
+          namespaces:
+          - team-a
+    - principalARN: arn:aws:iam::123456789012:role/self-managed-nodes
+      type: EC2_LINUX
+    roleMapping:
+    - rolearn: arn:aws:iam::123456789012:role/admins
+      username: admin
+      groups:
+      - system:masters
+    - rolearn: arn:aws:iam::123456789012:role/developers
+      username: developer
+      groups:
+      - developers
+    - rolearn: arn:aws:iam::123456789012:role/legacy-nodes
+      username: system:node:{{EC2PrivateDNSName}}
+      groups:
+      - system:bootstrappers
+      - system:nodes
+  providerSpecific:
+    awsAccountId: "1234567890"
+    region: eu-west-1
+
+cluster:
+  internal:
+    ephemeralConfiguration:
+      offlineTesting:
+        renderWithoutReleaseResource: true
