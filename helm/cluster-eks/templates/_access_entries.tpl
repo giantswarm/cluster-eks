@@ -34,7 +34,7 @@ role, the Karpenter node role and `global.controlPlane.accessEntries`.
 removed, as `aws-auth` requires, so they would name the wrong principal in an access entry.
 
 EKS creates the entries for managed node group roles itself. CAPA only touches entries it
-created, which it tags, so it leaves those alone.
+tagged or that are listed here, so it leaves those alone.
 */ -}}
 {{- define "cluster-eks.accessEntries" -}}
 {{- $partition := include "aws-partition" $ }}
@@ -49,8 +49,9 @@ with generate rules through a SubjectAccessReview with only the user and its gro
 policies don't satisfy (kyverno/kyverno#18720). The group gets it through RBAC. The access policy
 is still needed: CAPI applies the ClusterRoleBinding for the group as this role.
 
-EKS would create an entry for the role itself, without the group, and CAPA can't take that one
-over. `bootstrapClusterCreatorAdminPermissions: false` stops it, but only on new clusters.
+EKS would create an entry for the role itself, without the group.
+`bootstrapClusterCreatorAdminPermissions: false` stops it, but only on new clusters. On existing
+clusters CAPA takes that entry over and adds the group.
 
 It comes first: on a new cluster CAPA has no other way in.
 */}}
@@ -65,9 +66,8 @@ It comes first: on a new cluster CAPA has no other way in.
 {{- end }}
 
 {{- /*
-The username is the one the role has in `aws-auth`. Setting it also stops CAPA from
-recreating the entry on every reconcile, which it does when the spec has no username. The group
-replaces `system:masters`, for the same reason as above.
+The username is the one the role has in `aws-auth`. The group replaces `system:masters`, for the
+same reason as above.
 */}}
 {{- $entries = append $entries (dict
   "principalARN" (printf "arn:%s:iam::%s:role/GiantSwarmAdmin" $partition $accountID)

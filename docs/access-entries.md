@@ -1,5 +1,8 @@
 # EKS access entries
 
+Access entries need cluster-api-provider-aws-app v2.45.2 or later on the
+management cluster. Older versions fail to reconcile clusters that use them.
+
 EKS authenticates IAM principals in one of three modes, set with
 `global.controlPlane.authenticationMode`:
 
@@ -57,11 +60,11 @@ The chart creates no entries for managed node groups. EKS creates an `EC2_LINUX`
 entry for a node group's role when it creates the node group in
 `API_AND_CONFIG_MAP` or `API` mode.
 
-CAPA creates and updates only the entries it created itself, which it tags. It
-leaves entries that EKS or anyone else created alone. If a principal already has
-an entry that CAPA didn't create, CAPA fails to create the entry from the chart
-and keeps retrying. Don't list a managed node group role, or a principal you
-created an entry for by hand.
+CAPA tags the entries it manages. If a principal in the chart's list already has
+an entry, CAPA takes it over: it tags the entry, changes it to match the chart,
+and deletes it once it's no longer in the chart. CAPA leaves entries for all
+other principals alone. Don't list a managed node group role, or CAPA deletes
+the entry EKS created for it when you remove it from the list again.
 
 ## `accessEntries`
 
@@ -93,8 +96,7 @@ global:
   `iam:`. Grant cluster admin with `AmazonEKSClusterAdminPolicy` rather than
   `system:masters`.
 - `EC2_LINUX` and `EC2_WINDOWS` entries take no username, groups or policies.
-- Set a `username` on `STANDARD` entries. Without one, our CAPA version deletes
-  and recreates the entry on every reconcile.
+- Without a `username`, EKS generates one for `STANDARD` entries.
 - An access entry is bound to the IAM role it was created for. If the role is
   deleted and created again with the same name, delete the entry so CAPA
   creates a new one.
@@ -145,22 +147,9 @@ There is no way back to `CONFIG_MAP` after this step. If something breaks, the
 `aws-auth` mappings still work, so fix the access entry values rather than
 rolling back.
 
-EKS may create an access entry for the CAPA role itself when access entries are
-turned on, because the role created the cluster. The EKS docs say it does so
-for clusters created before access entries existed. CAPA can't take that entry
-over, so it fails to create the chart's entry for the role and stops reconciling
-the control plane:
-
-```text
-failed to create access entry for principal arn:aws:iam::<account>:role/giantswarm-<installation>-capa-controller
-```
-
-Delete the entry EKS created. CAPA creates the chart's entry at its next
-reconcile, and needs no access to the cluster to do so:
-
-```sh
-aws eks delete-access-entry --cluster-name <cluster> --principal-arn <capa-role-arn>
-```
+When access entries are turned on, EKS creates an access entry for the CAPA role
+itself, because the role created the cluster. CAPA takes that entry over and adds
+the chart's user and group, so there is nothing to do by hand.
 
 ### 2. Before `API`
 
@@ -176,16 +165,10 @@ Before you switch, check `aws eks list-access-entries` for:
   or replace the node pool.
 - the CAPA role, with the user `capa-controller` and the group
   `giantswarm:cluster-admins`. The kubeconfig CAPA generates authenticates as
-  this role, and CAPA, CAPI and Flux use it to reach the cluster. If EKS's entry
-  for the role is still there, see step 1.
+  this role, and CAPA, CAPI and Flux use it to reach the cluster.
 - every `roleMapping` item, moved to `accessEntries`
 - every principal in `aws-auth` that someone added by hand rather than through
   the chart: `kubectl -n kube-system get configmap aws-auth -o yaml`
-
-Our CAPA fork must also include the upstream fix that stops CAPA from
-recreating access entries without a username on every reconcile
-(kubernetes-sigs/cluster-api-provider-aws `be0dc409`). In `API` mode, every
-recreation of the Karpenter node role's entry briefly locks those nodes out.
 
 ### 3. `API_AND_CONFIG_MAP` → `API`
 
