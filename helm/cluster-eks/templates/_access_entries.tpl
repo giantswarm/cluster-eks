@@ -7,8 +7,28 @@ lower case.
 {{- end -}}
 
 {{- /*
-Renders `spec.accessEntries` of the AWSManagedControlPlane: the GiantSwarmAdmin role, the
-Karpenter node role and `global.controlPlane.accessEntries`.
+The IAM role of the AWSClusterRoleIdentity, which CAPA creates and manages the cluster with. Flux
+installs the apps as this role too, through the kubeconfig CAPA writes. Empty if the identity
+can't be looked up, as in `helm template`.
+*/ -}}
+{{- define "cluster-eks.capaRoleARN" -}}
+{{- $identity := lookup "infrastructure.cluster.x-k8s.io/v1beta2" "AWSClusterRoleIdentity" "" $.Values.global.providerSpecific.awsClusterRoleIdentityName -}}
+{{- if $identity -}}
+{{- $identity.spec.roleARN -}}
+{{- end -}}
+{{- end -}}
+
+{{- /*
+Group that cluster-admins.yaml binds to `cluster-admin` in the workload cluster. Access entries
+can't use `system:masters`.
+*/ -}}
+{{- define "cluster-eks.clusterAdminsGroup" -}}
+giantswarm:cluster-admins
+{{- end -}}
+
+{{- /*
+Renders `spec.accessEntries` of the AWSManagedControlPlane: the CAPA role, the GiantSwarmAdmin
+role, the Karpenter node role and `global.controlPlane.accessEntries`.
 
 `global.controlPlane.roleMapping` only goes to `aws-auth`. Its role ARNs have the IAM path
 removed, as `aws-auth` requires, so they would name the wrong principal in an access entry.
@@ -20,16 +40,40 @@ created, which it tags, so it leaves those alone.
 {{- $partition := include "aws-partition" $ }}
 {{- $accountID := include "aws-account-id" $ }}
 {{- $adminPolicy := dict "policyARN" (printf "arn:%s:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy" $partition) "accessScope" (dict "type" "cluster") }}
+{{- $clusterAdmins := list (include "cluster-eks.clusterAdminsGroup" $) }}
 {{- $entries := list }}
 
 {{- /*
+The access policy lets the CAPA role do everything, but Kyverno checks who may create policies
+with generate rules through a SubjectAccessReview with only the user and its groups, which access
+policies don't satisfy (kyverno/kyverno#18720). The group gets it through RBAC. The access policy
+is still needed: CAPI applies the ClusterRoleBinding for the group as this role.
+
+EKS would create an entry for the role itself, without the group, and CAPA can't take that one
+over. `bootstrapClusterCreatorAdminPermissions: false` stops it, but only on new clusters.
+
+It comes first: on a new cluster CAPA has no other way in.
+*/}}
+{{- with include "cluster-eks.capaRoleARN" $ }}
+{{- $entries = append $entries (dict
+  "principalARN" .
+  "type" "standard"
+  "username" "capa-controller"
+  "kubernetesGroups" $clusterAdmins
+  "accessPolicies" (list $adminPolicy)
+) }}
+{{- end }}
+
+{{- /*
 The username is the one the role has in `aws-auth`. Setting it also stops CAPA from
-recreating the entry on every reconcile, which it does when the spec has no username.
+recreating the entry on every reconcile, which it does when the spec has no username. The group
+replaces `system:masters`, for the same reason as above.
 */}}
 {{- $entries = append $entries (dict
   "principalARN" (printf "arn:%s:iam::%s:role/GiantSwarmAdmin" $partition $accountID)
   "type" "standard"
   "username" "cluster-admin"
+  "kubernetesGroups" $clusterAdmins
   "accessPolicies" (list $adminPolicy)
 ) }}
 
@@ -81,7 +125,7 @@ EKS doesn't know their role.
 {{- $seen := dict }}
 {{- range $entries }}
 {{- if hasKey $seen .principalARN }}
-{{- fail (printf "principal %s has more than one access entry. The chart adds GiantSwarmAdmin and the Karpenter node role itself, so global.controlPlane.accessEntries must not list them, or a role twice, see https://github.com/giantswarm/cluster-eks/blob/main/docs/access-entries.md" .principalARN) }}
+{{- fail (printf "principal %s has more than one access entry. The chart adds the role of the AWSClusterRoleIdentity, GiantSwarmAdmin and the Karpenter node role itself, so global.controlPlane.accessEntries must not list them, or a role twice, see https://github.com/giantswarm/cluster-eks/blob/main/docs/access-entries.md" .principalARN) }}
 {{- end }}
 {{- $_ := set $seen .principalARN true }}
 {{- end }}

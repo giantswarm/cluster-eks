@@ -23,9 +23,35 @@ they are on. Once a cluster runs in `API` mode, EKS ignores `aws-auth` for good.
 
 | Principal | Access entry |
 | --- | --- |
-| `GiantSwarmAdmin` role | `STANDARD`, user `cluster-admin`, `AmazonEKSClusterAdminPolicy` on the whole cluster |
+| Role of the `AWSClusterRoleIdentity` (the CAPA role) | `STANDARD`, user `capa-controller`, group `giantswarm:cluster-admins`, `AmazonEKSClusterAdminPolicy` on the whole cluster |
+| `GiantSwarmAdmin` role | `STANDARD`, user `cluster-admin`, group `giantswarm:cluster-admins`, `AmazonEKSClusterAdminPolicy` on the whole cluster |
 | Karpenter node role (`<cluster>-karpenter-worker`) | `EC2_LINUX` |
 | Each `global.controlPlane.accessEntries` item | as given |
+
+CAPA creates the cluster as the CAPA role, and the kubeconfig it writes
+authenticates as that role too. CAPI, CAPA and Flux, which installs the apps,
+all reach the cluster through it. The chart reads the role from the
+`AWSClusterRoleIdentity` that `global.providerSpecific.awsClusterRoleIdentityName`
+names. If it can't look the identity up, it renders no entry for the role.
+
+On a new cluster the chart sets `bootstrapClusterCreatorAdminPermissions: false`,
+so EKS doesn't give the CAPA role an entry of its own. EKS reads the setting only
+when it creates the cluster. If the chart has no entry for the role, it leaves
+the setting at its default, `true`.
+
+### `giantswarm:cluster-admins`
+
+A ClusterResourceSet, `<cluster>-cluster-admins`, makes CAPI create a
+ClusterRoleBinding in the workload cluster. The binding gives the
+`giantswarm:cluster-admins` group the `cluster-admin` ClusterRole.
+
+`AmazonEKSClusterAdminPolicy` alone isn't enough. Kyverno checks whether the
+author of a policy with a generate rule may manage what the rule generates
+(kyverno/kyverno#18720). It does that with a SubjectAccessReview that carries
+only the user name and groups, and EKS access policies don't grant anything on
+that basis. Without the group, Kyverno rejects every such policy Flux installs
+with `policy author ... is not authorized`. In `aws-auth`, `system:masters`
+covered this.
 
 The chart creates no entries for managed node groups. EKS creates an `EC2_LINUX`
 entry for a node group's role when it creates the node group in
@@ -119,6 +145,23 @@ There is no way back to `CONFIG_MAP` after this step. If something breaks, the
 `aws-auth` mappings still work, so fix the access entry values rather than
 rolling back.
 
+EKS may create an access entry for the CAPA role itself when access entries are
+turned on, because the role created the cluster. The EKS docs say it does so
+for clusters created before access entries existed. CAPA can't take that entry
+over, so it fails to create the chart's entry for the role and stops reconciling
+the control plane:
+
+```text
+failed to create access entry for principal arn:aws:iam::<account>:role/giantswarm-<installation>-capa-controller
+```
+
+Delete the entry EKS created. CAPA creates the chart's entry at its next
+reconcile, and needs no access to the cluster to do so:
+
+```sh
+aws eks delete-access-entry --cluster-name <cluster> --principal-arn <capa-role-arn>
+```
+
 ### 2. Before `API`
 
 In `API` mode, any principal without an access entry loses access at once.
@@ -131,10 +174,10 @@ Before you switch, check `aws eks list-access-entries` for:
   switch. If one is missing, create it with
   `aws eks create-access-entry --cluster-name <cluster> --principal-arn <role-arn> --type EC2_LINUX`
   or replace the node pool.
-- the CAPA controller role. The kubeconfig CAPA generates authenticates as this
-  role, and CAPA and CAPI use it to reach the cluster, for example to manage
-  `aws-auth` and to match nodes to machine pools. On clusters created in
-  `CONFIG_MAP` mode, the role has admin rights only as the cluster creator.
+- the CAPA role, with the user `capa-controller` and the group
+  `giantswarm:cluster-admins`. The kubeconfig CAPA generates authenticates as
+  this role, and CAPA, CAPI and Flux use it to reach the cluster. If EKS's entry
+  for the role is still there, see step 1.
 - every `roleMapping` item, moved to `accessEntries`
 - every principal in `aws-auth` that someone added by hand rather than through
   the chart: `kubectl -n kube-system get configmap aws-auth -o yaml`
@@ -152,10 +195,15 @@ undone. If a principal turns out to be missing, add it to `accessEntries`.
 
 ## Behaviour changes
 
-- `GiantSwarmAdmin` is no longer in the `system:masters` group once its access
-  entry exists, and neither is a `roleMapping` item moved to `accessEntries`.
-  The `AmazonEKSClusterAdminPolicy` grants the same permissions, but policies or
-  webhooks that exempt `system:masters` by group no longer match them.
+- `GiantSwarmAdmin` and the CAPA role are no longer in the `system:masters`
+  group once their access entries exist, and neither is a `roleMapping` item
+  moved to `accessEntries`. They are in `giantswarm:cluster-admins` instead,
+  which has the same permissions, but policies or webhooks that exempt
+  `system:masters` by group no longer match them.
+- A principal that gets admin rights only from `AmazonEKSClusterAdminPolicy`
+  can't create Kyverno policies with generate rules, see
+  [`giantswarm:cluster-admins`](#giantswarmcluster-admins). Give such an entry a
+  `kubernetesGroups` that RBAC binds to the permissions it needs.
 - CAPA creates the access entries early in each control plane reconcile. If an
   entry can't be created, for example because the Karpenter node role doesn't
   exist yet, CAPA marks the control plane not ready and skips the rest: logging,

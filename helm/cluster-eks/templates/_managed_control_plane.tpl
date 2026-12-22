@@ -146,6 +146,13 @@ spec:
   {{- $authenticationMode := include "cluster-eks.authenticationMode" $ }}
   accessConfig:
     authenticationMode: {{ $authenticationMode }}
+    {{- /*
+        The CAPA role gets its own access entry, see _access_entries.tpl. EKS only reads this when
+        it creates the cluster, and CAPA ignores later changes.
+    */}}
+    {{- if and (ne $authenticationMode "config_map") (include "cluster-eks.capaRoleARN" $) }}
+    bootstrapClusterCreatorAdminPermissions: false
+    {{- end }}
   {{- if ne $authenticationMode "config_map" }}
   accessEntries:
   {{- include "cluster-eks.accessEntries" $ | nindent 2 }}
