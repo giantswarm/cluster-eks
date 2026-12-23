@@ -1473,6 +1473,114 @@
                     "type": "object",
                     "title": "Control plane",
                     "properties": {
+                        "accessEntries": {
+                            "type": "array",
+                            "title": "Access entries",
+                            "description": "EKS access entries that grant IAM principals access to the cluster. They need `authenticationMode` `API_AND_CONFIG_MAP` or `API`. The chart adds entries for the `GiantSwarmAdmin` role and the Karpenter node role, and EKS creates the entries for managed node group roles, so do not list those principals here. See docs/access-entries.md.",
+                            "items": {
+                                "type": "object",
+                                "title": "Access entry",
+                                "required": [
+                                    "principalARN"
+                                ],
+                                "additionalProperties": false,
+                                "properties": {
+                                    "type": {
+                                        "type": "string",
+                                        "title": "Type",
+                                        "description": "Type of the access entry. Use `STANDARD` for people and workloads, `EC2_LINUX` or `EC2_WINDOWS` for the role of self-managed nodes.",
+                                        "enum": [
+                                            "STANDARD",
+                                            "EC2_LINUX",
+                                            "EC2_WINDOWS"
+                                        ],
+                                        "default": "STANDARD"
+                                    },
+                                    "accessPolicies": {
+                                        "type": "array",
+                                        "title": "Access policies",
+                                        "description": "EKS access policies to associate with the principal. Not allowed for `EC2_LINUX` and `EC2_WINDOWS` entries.",
+                                        "items": {
+                                            "type": "object",
+                                            "title": "Access policy",
+                                            "required": [
+                                                "policyARN"
+                                            ],
+                                            "additionalProperties": false,
+                                            "properties": {
+                                                "accessScope": {
+                                                    "type": "object",
+                                                    "title": "Access scope",
+                                                    "description": "Where the policy applies. Defaults to the whole cluster.",
+                                                    "additionalProperties": false,
+                                                    "properties": {
+                                                        "type": {
+                                                            "type": "string",
+                                                            "title": "Type",
+                                                            "description": "Whether the policy applies to the whole cluster or to the listed namespaces.",
+                                                            "enum": [
+                                                                "cluster",
+                                                                "namespace"
+                                                            ],
+                                                            "default": "cluster"
+                                                        },
+                                                        "namespaces": {
+                                                            "type": "array",
+                                                            "title": "Namespaces",
+                                                            "description": "Namespaces the policy applies to. Required when the scope type is `namespace`.",
+                                                            "items": {
+                                                                "type": "string",
+                                                                "title": "Namespace"
+                                                            },
+                                                            "minItems": 1
+                                                        }
+                                                    }
+                                                },
+                                                "policyARN": {
+                                                    "type": "string",
+                                                    "title": "Policy ARN",
+                                                    "description": "ARN of the EKS access policy, for example `arn:aws:eks::aws:cluster-access-policy/AmazonEKSViewPolicy`.",
+                                                    "examples": [
+                                                        "arn:aws:eks::aws:cluster-access-policy/AmazonEKSViewPolicy"
+                                                    ],
+                                                    "pattern": "^arn:aws[a-z-]*:eks::aws:cluster-access-policy/"
+                                                }
+                                            }
+                                        },
+                                        "maxItems": 20
+                                    },
+                                    "kubernetesGroups": {
+                                        "type": "array",
+                                        "title": "Kubernetes groups",
+                                        "description": "Kubernetes groups of the principal, for RBAC bindings. Names can't start with `system:`, `eks:`, `aws:`, `amazon:` or `iam:`. Not allowed for `EC2_LINUX` and `EC2_WINDOWS` entries.",
+                                        "items": {
+                                            "type": "string",
+                                            "title": "Group",
+                                            "not": {
+                                                "pattern": "^(system|eks|aws|amazon|iam):"
+                                            }
+                                        }
+                                    },
+                                    "principalARN": {
+                                        "type": "string",
+                                        "title": "Principal ARN",
+                                        "description": "ARN of the IAM role or user.",
+                                        "examples": [
+                                            "arn:aws:iam::123456789012:role/admins"
+                                        ],
+                                        "pattern": "^arn:aws[a-z-]*:iam::[0-9]{12}:(role|user)/"
+                                    },
+                                    "username": {
+                                        "type": "string",
+                                        "title": "Kubernetes username",
+                                        "description": "Kubernetes username of the principal. If unset, EKS generates one from the principal ARN. Can't start with `system:`, `eks:`, `aws:`, `amazon:` or `iam:`. Not allowed for `EC2_LINUX` and `EC2_WINDOWS` entries.",
+                                        "not": {
+                                            "pattern": "^(system|eks|aws|amazon|iam):"
+                                        }
+                                    }
+                                }
+                            }
+                        },
                         "apiMode": {
                             "type": "string",
                             "title": "API mode",
@@ -1482,6 +1590,17 @@
                                 "private"
                             ],
                             "default": "public"
+                        },
+                        "authenticationMode": {
+                            "type": "string",
+                            "title": "Authentication mode",
+                            "description": "How EKS authenticates IAM principals: with the `aws-auth` ConfigMap (`CONFIG_MAP`), with EKS access entries (`API`), or with both (`API_AND_CONFIG_MAP`). The mode can only move forward, from `CONFIG_MAP` to `API_AND_CONFIG_MAP` to `API`, never back. See docs/access-entries.md before changing it.",
+                            "enum": [
+                                "CONFIG_MAP",
+                                "API_AND_CONFIG_MAP",
+                                "API"
+                            ],
+                            "default": "API_AND_CONFIG_MAP"
                         },
                         "encryptionConfig": {
                             "type": "object",
@@ -1644,6 +1763,7 @@
                         "roleMapping": {
                             "type": "array",
                             "title": "Role mappings",
+                            "description": "Deprecated, use `accessEntries`. Maps AWS IAM roles to Kubernetes users and groups in the `aws-auth` ConfigMap, which EKS ignores in `API` mode, so rendering fails if this is set with `authenticationMode` `API`.",
                             "items": {
                                 "type": "object",
                                 "title": "Role mapping",

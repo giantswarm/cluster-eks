@@ -201,6 +201,7 @@ global:
         isPublic: false
   controlPlane:
     apiMode: public
+    authenticationMode: API_AND_CONFIG_MAP
     encryptionConfig: {}
     logging:
       apiServer: true

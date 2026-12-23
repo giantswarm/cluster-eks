@@ -143,6 +143,25 @@ spec:
     audit: {{ $.Values.global.controlPlane.logging.audit }}
     authenticator: {{ $.Values.global.controlPlane.logging.authenticator }}
     controllerManager: {{ $.Values.global.controlPlane.logging.controllerManager }}
+  {{- $authenticationMode := include "cluster-eks.authenticationMode" $ }}
+  accessConfig:
+    authenticationMode: {{ $authenticationMode }}
+    {{- /*
+        The CAPA role gets its own access entry, see _access_entries.tpl. EKS only reads this when
+        it creates the cluster, and CAPA ignores later changes.
+    */}}
+    {{- if and (ne $authenticationMode "config_map") (include "cluster-eks.capaRoleARN" $) }}
+    bootstrapClusterCreatorAdminPermissions: false
+    {{- end }}
+  {{- if ne $authenticationMode "config_map" }}
+  accessEntries:
+  {{- include "cluster-eks.accessEntries" $ | nindent 2 }}
+  {{- end }}
+  {{- /*
+      EKS ignores `aws-auth` in `api` mode. Until then it keeps every principal working if
+      creating its access entry fails.
+  */}}
+  {{- if ne $authenticationMode "api" }}
   iamAuthenticatorConfig:
     mapRoles:
     - rolearn: 'arn:{{ include "aws-partition" $ }}:iam::{{ include "aws-account-id" $ }}:role/GiantSwarmAdmin'
@@ -162,6 +181,7 @@ spec:
 {{- if $.Values.global.controlPlane.roleMapping }}
 {{- toYaml $.Values.global.controlPlane.roleMapping | nindent 4 }}
 {{- end }}
+  {{- end }}
   {{- with ((($.Values.global.controlPlane.oidc).eks).issuers) }}
   oidcIdentityProviderConfigs:
   {{- range $name, $issuer := . }}

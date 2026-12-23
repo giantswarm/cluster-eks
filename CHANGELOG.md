@@ -11,9 +11,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Add `global.nodePools.<name>.maxPods` for Karpenter node pools, rendered into the `EC2NodeClass` kubelet configuration. Defaults to 110, the same as on CAPA clusters, and allows 1 to 250. Needs aws-resolver-rules-operator with giantswarm/aws-resolver-rules-operator#544 on the management cluster. The `EC2NodeClass` changes once, so Karpenter replaces the existing nodes as drifted.
 - Enable `cilium-extensions` with the Cilium IP pre-allocation per node size (`cluster.providerIntegration.apps.ciliumExtensions.enable`, values in `global.apps.ciliumExtensions`). Karpenter waits for it, so new nodes start with their `CiliumNodeConfig`, but only when the cluster's Release contains `cilium-extensions` and the app is rendered.
+- Add `global.controlPlane.authenticationMode` and `global.controlPlane.accessEntries` for EKS access entries. See [docs/access-entries.md](docs/access-entries.md).
 
 ### Changed
 
+- Grant cluster access through EKS access entries. The default `authenticationMode` is `API_AND_CONFIG_MAP`, so upgrading switches existing clusters from `CONFIG_MAP`, which can't be undone. The role of the `AWSClusterRoleIdentity`, which CAPA, CAPI and Flux use, and `GiantSwarmAdmin` get the `AmazonEKSClusterAdminPolicy` and the group `giantswarm:cluster-admins`. A ClusterResourceSet binds that group to `cluster-admin` in the workload cluster, so Kyverno accepts the policies with generate rules that Flux installs. New clusters get no access entry of their own for the cluster creator. The Karpenter node role gets an `EC2_LINUX` entry. `aws-auth` keeps the same mappings until the mode is `API`. Set `global.controlPlane.authenticationMode` to `CONFIG_MAP` to keep a cluster on `aws-auth` only.
+- Deprecate `global.controlPlane.roleMapping` in favour of `global.controlPlane.accessEntries`. It still goes to `aws-auth`, and rendering fails if it is set with `authenticationMode` `API`.
 - Cilium: Enable ENI prefix delegation (`eni.awsEnablePrefixDelegation`). Without it, xlarge and 2xlarge nodes can only run 42 pods. It only applies to nodes that join after the `cilium-operator` restarted with the new flag.
 - Chart: Update `cluster` to v9.7.0, which adds the `cilium-extensions` HelmRelease and lets Cilium fail over between API server endpoints.
 

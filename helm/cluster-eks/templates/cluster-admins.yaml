@@ -1,0 +1,47 @@
+{{- /*
+Binds `cluster-admin` to the group that the CAPA role and GiantSwarmAdmin get in their access
+entries, see _access_entries.tpl. CAPI applies it to the workload cluster as the CAPA role, through
+the kubeconfig CAPA writes.
+*/ -}}
+{{- if ne (include "cluster-eks.authenticationMode" $) "config_map" }}
+{{- $name := printf "%s-cluster-admins" (include "resource.default.name" $) }}
+{{- $group := include "cluster-eks.clusterAdminsGroup" $ }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    {{- include "labels.common" $ | nindent 4 }}
+data:
+  cluster-admins.yaml: |
+    apiVersion: rbac.authorization.k8s.io/v1
+    kind: ClusterRoleBinding
+    metadata:
+      name: {{ $group }}
+    roleRef:
+      apiGroup: rbac.authorization.k8s.io
+      kind: ClusterRole
+      name: cluster-admin
+    subjects:
+      - apiGroup: rbac.authorization.k8s.io
+        kind: Group
+        name: {{ $group }}
+---
+apiVersion: addons.cluster.x-k8s.io/v1beta2
+kind: ClusterResourceSet
+metadata:
+  name: {{ $name }}
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    {{- include "labels.common" $ | nindent 4 }}
+spec:
+  clusterSelector:
+    matchLabels:
+      cluster.x-k8s.io/cluster-name: {{ include "resource.default.name" $ }}
+  resources:
+    - kind: ConfigMap
+      name: {{ $name }}
+  strategy: Reconcile
+{{- end }}
